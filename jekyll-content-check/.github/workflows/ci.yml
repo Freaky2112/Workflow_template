@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  content:
+    name: Names, front matter, links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Markdown
+        run: |
+          python3 -m pip install --quiet -r .github/requirements.txt
+          python3 .github/scripts/check_md.py
+
+  build:
+    name: Jekyll build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Same builder GitHub Pages uses for branch deploys
+      - uses: actions/jekyll-build-pages@v1

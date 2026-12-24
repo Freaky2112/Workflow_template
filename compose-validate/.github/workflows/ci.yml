@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate templates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Docker Compose config
+        run: |
+          status=0
+          while IFS= read -r -d '' f; do
+            echo "Checking $f"
+            docker compose -f "$f" config --quiet || { echo "::error file=$f::Invalid Compose file"; status=1; }
+          done < <(git ls-files -z '*compose.yml' '*compose.yaml')
+          exit "$status"
+
+      # Syntax only, no style rules
+      - name: YAML syntax
+        if: ${{ !cancelled() }}
+        run: |
+          git ls-files -z '*.yml' '*.yaml' | xargs -0 pipx run yamllint==1.37.1 -d '{rules: {}}'
+
+      - name: No committed databases
+        if: ${{ !cancelled() }}
+        run: |
+          found=$(git ls-files '*.db' '*.db-shm' '*.db-wal' '*.sqlite*')
+          if [ -n "$found" ]; then
+            echo "::error::Database files are tracked in git"
+            echo "$found"
+            exit 1
+          fi
